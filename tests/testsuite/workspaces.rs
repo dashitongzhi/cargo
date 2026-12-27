@@ -1670,6 +1670,66 @@ fn excluded_simple() {
 }
 
 #[cargo_test]
+fn dot_member_does_not_override_exclude_for_nested_workspace() {
+    let p = project()
+        .file(
+            "Cargo.toml",
+            r#"
+                [workspace]
+                resolver = "2"
+                members = ["."]
+                exclude = ["inner-workspace"]
+
+                [workspace.package]
+                license = "OUTER-LICENSE"
+
+                [package]
+                name = "outer-workspace-crate"
+                version = "0.1.0"
+                edition = "2021"
+                license.workspace = true
+
+                [dependencies]
+                inner-workspace-crate = { path = "inner-workspace/inner-workspace-crate" }
+            "#,
+        )
+        .file("src/lib.rs", "")
+        .file(
+            "inner-workspace/Cargo.toml",
+            r#"
+                [workspace]
+                resolver = "2"
+                members = ["inner-workspace-crate"]
+
+                [workspace.package]
+                license = "INNER-LICENSE"
+            "#,
+        )
+        .file(
+            "inner-workspace/inner-workspace-crate/Cargo.toml",
+            r#"
+                [package]
+                name = "inner-workspace-crate"
+                version = "0.1.0"
+                edition = "2021"
+                license.workspace = true
+            "#,
+        )
+        .file("inner-workspace/inner-workspace-crate/src/lib.rs", "")
+        .build();
+
+    let metadata = p.cargo("metadata --format-version 1").run_json();
+    let inner = metadata["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|package| package["name"] == "inner-workspace-crate")
+        .unwrap();
+    assert_eq!(inner["license"], "INNER-LICENSE");
+    assert_eq!(metadata["workspace_members"].as_array().unwrap().len(), 1);
+}
+
+#[cargo_test]
 fn exclude_members_preferred() {
     let p = project()
         .file(

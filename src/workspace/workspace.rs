@@ -1976,9 +1976,15 @@ impl WorkspaceRootConfig {
             .any(|ex| manifest_path.starts_with(self.root_dir.join(ex)));
 
         let explicit_member = match self.members {
-            Some(ref members) => members
-                .iter()
-                .any(|mem| manifest_path.starts_with(self.root_dir.join(mem))),
+            Some(ref members) => members.iter().any(|mem| {
+                let member_path = paths::normalize_path(&self.root_dir.join(mem));
+                if member_path == self.root_dir {
+                    manifest_path == self.root_dir
+                        || manifest_path == self.root_dir.join("Cargo.toml")
+                } else {
+                    manifest_path.starts_with(member_path)
+                }
+            }),
             None => false,
         };
 
