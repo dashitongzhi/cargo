@@ -758,6 +758,15 @@ fn compute_metadata(
 
     METADATA_VERSION.hash(&mut shared_hasher);
 
+    // Package verification compiles an extracted copy of the root package in
+    // the workspace's build directory. Its path source is intentionally
+    // normalized relative to the ephemeral workspace root, which otherwise
+    // gives it the same unit hash as the real workspace package and lets the
+    // verification build overwrite the workspace fingerprint.
+    if bcx.ws.is_ephemeral() && bcx.ws.is_member(&unit.pkg) {
+        "ephemeral root package".hash(&mut shared_hasher);
+    }
+
     // Also mix in enabled features to our metadata. This'll ensure that
     // when changing feature sets each lib is separately cached.
     unit.features.hash(&mut shared_hasher);

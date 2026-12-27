@@ -1937,6 +1937,18 @@ fn package_should_use_build_cache() {
         .run();
 }
 
+#[cargo_test]
+fn package_verification_does_not_poison_workspace_fingerprint() {
+    let p = project()
+        .file("src/main.rs", "fn main() { println!(\"before\"); }")
+        .build();
+
+    p.cargo("build").run();
+    p.cargo("package").run();
+    p.change_file("src/main.rs", "fn main() { println!(\"after\"); }");
+    p.cargo("run").with_stdout_contains("after\n").run();
+}
+
 #[cargo_test(nightly, reason = "exported_private_dependencies lint is unstable")]
 fn package_public_dep() {
     Package::new("bar", "1.0.0").publish();
