@@ -375,6 +375,39 @@ for workspace at `[ROOT]/foo/Cargo.toml`.
 }
 
 #[cargo_test]
+fn workspace_default_members_not_in_members_from_member() {
+    let p = project()
+        .file(
+            "Cargo.toml",
+            r#"
+                [workspace]
+                members = ["pkg"]
+                default-members = ["not-a-member"]
+            "#,
+        )
+        .file(
+            "pkg/Cargo.toml",
+            r#"
+                [package]
+                name = "pkg"
+                version = "0.0.0"
+            "#,
+        )
+        .file("pkg/src/lib.rs", "")
+        .build();
+
+    p.cargo("locate-project --workspace")
+        .cwd("pkg")
+        .with_status(101)
+        .with_stderr_data(str![[r#"
+[ERROR] package `[ROOT]/foo/not-a-member` is listed in default-members but is not a member
+for workspace at `[ROOT]/foo/Cargo.toml`.
+
+"#]])
+        .run();
+}
+
+#[cargo_test]
 fn workspace_default_members_and_exclude() {
     let p = project()
         .file(

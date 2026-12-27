@@ -2156,7 +2156,8 @@ pub fn find_workspace_root_with_membership_check(
 
             // Verify the workspace includes this package in its members
             if let WorkspaceConfig::Root(ref root_config) = *ws_manifest.workspace_config() {
-                if root_config.is_explicitly_listed_member(manifest_path)
+                if !root_config.has_default_members()
+                    && root_config.is_explicitly_listed_member(manifest_path)
                     && !root_config.is_excluded(manifest_path)
                 {
                     return Ok(Some(ws_manifest_path));
@@ -2171,7 +2172,8 @@ pub fn find_workspace_root_with_membership_check(
                 let source_id = SourceId::for_manifest_path(candidate_manifest_path)?;
                 let manifest = read_manifest(candidate_manifest_path, source_id, gctx)?;
                 if let WorkspaceConfig::Root(ref root_config) = *manifest.workspace_config() {
-                    if root_config.is_explicitly_listed_member(manifest_path)
+                    if !root_config.has_default_members()
+                        && root_config.is_explicitly_listed_member(manifest_path)
                         && !root_config.is_excluded(manifest_path)
                     {
                         return Ok(Some(candidate_manifest_path.to_path_buf()));

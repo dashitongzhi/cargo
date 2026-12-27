@@ -1,4 +1,5 @@
 use anyhow::bail;
+use cargo::workspace::Workspace;
 use cargo::{CargoResult, drop_println};
 use serde::Serialize;
 
@@ -45,8 +46,22 @@ pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
                 &workspace_root
             } else {
                 // Fallback to full workspace loading for path dependency membership.
-                // If loading fails, we must propagate the error to avoid false results.
-                workspace = args.workspace(gctx)?;
+                // Load from the workspace root when one is discoverable so validation
+                // is independent of the current package directory.
+                if let Some(ws_root) = cargo::workspace::find_workspace_root(&root_manifest, gctx)?
+                {
+                    let ws = Workspace::new(&ws_root, gctx)?;
+                    if ws
+                        .members()
+                        .any(|member| member.manifest_path() == root_manifest)
+                    {
+                        workspace = ws;
+                    } else {
+                        workspace = args.workspace(gctx)?;
+                    }
+                } else {
+                    workspace = args.workspace(gctx)?;
+                }
                 workspace.root_manifest()
             }
         }
