@@ -92,6 +92,16 @@ impl VersionPreferences {
         self.publish_age = Some(policy);
     }
 
+    /// Whether the version is newer than the latest publish time allowed by
+    /// `--publish-time`.
+    pub fn excluded_by_publish_time(&self, summary: &Summary) -> bool {
+        self.publish_time.is_some_and(|max_publish_time| {
+            summary
+                .pubtime()
+                .is_some_and(|publish_time| publish_time > max_publish_time)
+        })
+    }
+
     /// Returns the version's publish-age if it is too new for the configured
     /// `min-publish-age`, otherwise `None`.
     pub fn too_new(&self, summary: &Summary) -> Option<PublishAgeViolation> {

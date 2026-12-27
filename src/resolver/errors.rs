@@ -269,10 +269,15 @@ pub(super) fn activation_error(
                             "  version {} is too new ({note})",
                             summary.version(),
                         );
+                    } else if version_prefs.excluded_by_publish_time(&summary) {
+                        let _ = writeln!(
+                            &mut msg,
+                            "  version {} was excluded by `--publish-time`",
+                            summary.version()
+                        );
                     } else {
                         // HACK: If this was a real candidate, we wouldn't hit this case.
-                        // so it must be a patch which get normalized to being a candidate,
-                        // or a version filtered out by --publish-time constraints
+                        // so it must be a patch which get normalized to being a candidate.
                         let _ = writeln!(
                             &mut msg,
                             "  version {} was excluded from resolution",
