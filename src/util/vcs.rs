@@ -23,7 +23,11 @@ pub fn existing_vcs_repo(path: &Path, cwd: &Path, gctx: &GlobalContext) -> bool 
 
 /// Git repo detection via libgit2.
 fn in_git_repo_with_libgit2(path: &Path, cwd: &Path) -> bool {
-    if let Ok(repo) = GitRepo::discover(path, cwd) {
+    let discovery_path = path
+        .ancestors()
+        .find(|candidate| candidate.exists())
+        .unwrap_or(path);
+    if let Ok(repo) = GitRepo::discover(discovery_path, cwd) {
         // Don't check if the working directory itself is ignored.
         if repo.workdir().map_or(false, |workdir| workdir == path) {
             true
@@ -153,8 +157,8 @@ mod tests {
             ("repo/components", false),
             ("repo/build", false),
             ("repo/components/nested", false),
-            // Doesn't exist yet
-            ("repo/missing/deeper", false),
+            // Doesn't exist yet, but is inside the repo
+            ("repo/missing/deeper", true),
             // No repo
             ("outside", false),
         ];
@@ -162,5 +166,14 @@ mod tests {
             let path = dir.path().join(rel);
             assert_eq!(in_git_repo(&path), expected, "{rel}");
         }
+    }
+
+    #[test]
+    fn in_git_repo_discovers_through_missing_path() {
+        let dir = fixture();
+        let repo = dir.path().join("repo");
+
+        assert!(in_git_repo(&repo.join("new/nested")));
+        assert!(!in_git_repo(&repo.join("build/new/nested")));
     }
 }

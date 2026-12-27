@@ -299,6 +299,10 @@ pub(crate) fn should_detect_repo_with_cli(gctx: &GlobalContext) -> bool {
 ///
 /// Keeps the user's git config, since it decides what's ignored.
 pub(crate) fn in_git_repo_with_cli(path: &Path) -> bool {
+    let discovery_path = path
+        .ancestors()
+        .find(|candidate| candidate.exists())
+        .unwrap_or(path);
     let git = |args: &[&str]| {
         let mut cmd = ProcessBuilder::new("git");
         // Skip git's ownership check, as Cargo does for libgit2.
@@ -308,7 +312,7 @@ pub(crate) fn in_git_repo_with_cli(path: &Path) -> bool {
             .arg("-c")
             .arg("core.fsmonitor=false")
             .arg("-C")
-            .arg(path)
+            .arg(discovery_path)
             .args(args);
 
         // Clear vars git hooks set, so git searches from `path`.
