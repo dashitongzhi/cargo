@@ -1,6 +1,7 @@
 //! Messages for logging.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -149,6 +150,9 @@ pub enum LogMessage {
         /// Unit indices that were unblocked by this completion.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         unblocked: Vec<UnitIndex>,
+        /// Apparent sizes of files produced by this unit, grouped by kind.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        output_bytes: BTreeMap<String, u64>,
     },
     /// Emitted when rebuild fingerprint information is determined for a unit.
     UnitFingerprint {

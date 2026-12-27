@@ -161,6 +161,7 @@ fn log_msg_timing_info() {
   {
     "elapsed": "{...}",
     "index": 0,
+    "output_bytes": "{...}",
     "reason": "unit-finished",
     "run_id": "[..]T[..]Z-[..]",
     "timestamp": "[..]T[..]Z",
@@ -192,6 +193,7 @@ fn log_msg_timing_info() {
   {
     "elapsed": "{...}",
     "index": 1,
+    "output_bytes": "{...}",
     "reason": "unit-finished",
     "run_id": "[..]T[..]Z-[..]",
     "timestamp": "[..]T[..]Z"
@@ -279,6 +281,7 @@ fn log_msg_timing_info_section_timings() {
   {
     "elapsed": "{...}",
     "index": 0,
+    "output_bytes": "{...}",
     "reason": "unit-finished",
     "run_id": "[..]T[..]Z-[..]",
     "timestamp": "[..]T[..]Z",
@@ -326,6 +329,7 @@ fn log_msg_timing_info_section_timings() {
   {
     "elapsed": "{...}",
     "index": 1,
+    "output_bytes": "{...}",
     "reason": "unit-finished",
     "run_id": "[..]T[..]Z-[..]",
     "timestamp": "[..]T[..]Z"
@@ -768,6 +772,54 @@ fn json_message_build_started_with_run_id() {
             .against_jsonlines(),
         )
         .run();
+}
+
+#[cargo_test]
+fn log_msg_output_bytes() {
+    let p = project()
+        .file(
+            "Cargo.toml",
+            r#"
+                [package]
+                name = "foo"
+                version = "0.0.0"
+                edition = "2015"
+                build = "build.rs"
+            "#,
+        )
+        .file(
+            "build.rs",
+            r#"
+                fn main() {
+                    let out_dir = std::env::var_os("OUT_DIR").unwrap();
+                    std::fs::write(std::path::Path::new(&out_dir).join("generated"), "output")
+                        .unwrap();
+                }
+            "#,
+        )
+        .file("src/lib.rs", "")
+        .build();
+
+    p.cargo("check")
+        .env("CARGO_BUILD_ANALYSIS_ENABLED", "true")
+        .arg("-Zbuild-analysis")
+        .masquerade_as_nightly_cargo(&["build-analysis"])
+        .run();
+
+    let messages: Vec<serde_json::Value> = get_log(0)
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let mut finished = messages.iter().filter_map(|message| {
+        (message["reason"] == "unit-finished").then_some(&message["output_bytes"])
+    });
+    assert!(
+        finished
+            .clone()
+            .any(|output| output["rmeta"].as_u64().unwrap_or(0) > 0)
+    );
+    assert!(finished.any(|output| output["out-dir"].as_u64().unwrap_or(0) > 0));
 }
 
 fn get_log(idx: usize) -> String {

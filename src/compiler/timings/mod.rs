@@ -5,6 +5,8 @@
 
 pub mod report;
 
+use std::collections::BTreeMap;
+use std::fs;
 use std::io::BufWriter;
 use std::time::{Duration, Instant};
 
@@ -195,10 +197,12 @@ impl<'gctx> Timings<'gctx> {
         let elapsed = self.start.elapsed().as_secs_f64();
 
         let unblocked = unblocked.iter().map(|u| self.unit_to_index[u]).collect();
+        let output_bytes = unit_output_bytes(build_runner, &unit);
         logger.log(LogMessage::UnitFinished {
             index: self.unit_to_index[&unit],
             elapsed,
             unblocked,
+            output_bytes,
         });
     }
 
@@ -308,6 +312,47 @@ impl<'gctx> Timings<'gctx> {
         }
         Ok(())
     }
+}
+
+fn unit_output_bytes(build_runner: &BuildRunner<'_, '_>, unit: &Unit) -> BTreeMap<String, u64> {
+    let mut output_bytes = BTreeMap::new();
+
+    if unit.mode.is_run_custom_build() {
+        let out_dir = build_runner.files().out_dir(unit);
+        let bytes = walkdir::WalkDir::new(out_dir)
+            .into_iter()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_file())
+            .filter_map(|entry| entry.metadata().ok())
+            .map(|metadata| metadata.len())
+            .sum();
+        if bytes != 0 {
+            output_bytes.insert("out-dir".to_owned(), bytes);
+        }
+        return output_bytes;
+    }
+
+    let Ok(outputs) = build_runner.outputs(unit) else {
+        return output_bytes;
+    };
+    for output in outputs.iter() {
+        let Ok(bytes) = fs::metadata(&output.path).map(|metadata| metadata.len()) else {
+            continue;
+        };
+        let kind = match &output.flavor {
+            crate::compiler::FileFlavor::Rmeta => "rmeta",
+            crate::compiler::FileFlavor::DebugInfo => "debuginfo",
+            crate::compiler::FileFlavor::Auxiliary => "auxiliary",
+            crate::compiler::FileFlavor::Linkable => "linkable",
+            crate::compiler::FileFlavor::Sbom => "sbom",
+            crate::compiler::FileFlavor::Unremap => "unremap",
+            crate::compiler::FileFlavor::DocParts => "doc-parts",
+            crate::compiler::FileFlavor::Normal if unit.target.is_executable() => "executable",
+            crate::compiler::FileFlavor::Normal => "other",
+        };
+        *output_bytes.entry(kind.to_owned()).or_default() += bytes;
+    }
+    output_bytes
 }
 
 /// Start or end of a section timing.

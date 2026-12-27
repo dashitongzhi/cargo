@@ -336,6 +336,7 @@ where
                 index,
                 elapsed,
                 unblocked,
+                output_bytes: _,
             } => match units.entry(index) {
                 Entry::Occupied(mut e) => {
                     let elapsed = f64::max(elapsed - e.get().data.start, 0.0);
